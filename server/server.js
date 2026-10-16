@@ -1,12 +1,15 @@
 const express = require("express");
-require("dotenv").config(); 
 const cors = require("cors");
 const path = require("path");
+require("dotenv").config({ path: path.resolve(__dirname, ".env") });
 const connectDB = require("./config/db");
 const authRoutes = require("./routes/authRoutes");
 const sessionRoutes = require("./routes/sessionRoutes");
 const questionRoutes = require("./routes/questionRoutes");
 const aiRoutes = require("./routes/aiRoutes");
+const mockTestRoutes = require("./routes/mockTestRoutes");
+const mockInterviewRoutes = require("./routes/mockInterviewRoutes");
+const sarvamRoutes = require("./routes/sarvamRoutes");
 
 const app = express();
 
@@ -28,6 +31,9 @@ app.use("/api/sessions", sessionRoutes);
 app.use("/api/questions" , questionRoutes);
 
 app.use("/api/ai/",aiRoutes);
+app.use("/api/mock-tests", mockTestRoutes);
+app.use("/api/mock-interviews", mockInterviewRoutes);
+app.use("/api/sarvam", sarvamRoutes);
 
 // serve static files from the "uploads" directory
 app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
