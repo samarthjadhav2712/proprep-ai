@@ -179,7 +179,7 @@ const LandingPage = () => {
                                     onClick={handleCTA}
                                     className="bg-gradient-to-r from-sky-300 to-blue-700 text-white px-7 py-3 rounded-full font-semibold shadow-lg hover:scale-105 transition"
                                 >
-                                    Get Started — It's Free
+                                    Get Started
                                 </button>
                             </div>
                         </motion.div>
