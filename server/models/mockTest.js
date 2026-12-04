@@ -33,6 +33,10 @@ const mockTestSchema = new mongoose.Schema(
             type: [mockQuestionSchema],
             default: [],
         },
+        studyMaterial: {
+            type: mongoose.Schema.Types.Mixed,
+            default: null,
+        },
     },
     {
         timestamps: true,

@@ -117,7 +117,55 @@ const mockInterviewFeedbackPrompt = ({ role, experience, topicsToFocus, note, qa
         Important: Return only strict JSON. No markdown, no extra text.
 `);
 
+const studyMaterialPrompt = ({ sourceLabel, role, experience, topicsToFocus, performanceSummary, weakAreas }) => (`
+        You are an expert career mentor recommending personalized study material to a job candidate
+        after their ${sourceLabel}.
+
+        Candidate context:
+        - Target Role: ${role}
+        - Experience: ${experience} years
+        - Topics Practised: ${topicsToFocus}
+        - Performance Summary: ${performanceSummary}
+
+        Weak areas / mistakes observed:
+        ${JSON.stringify(weakAreas, null, 2)}
+
+        Task:
+        - Identify 3 to 5 focus areas the candidate should study next, based mainly on the weak areas above.
+          If there are no weak areas, pick advanced topics that build on the practised topics.
+        - For each focus area, recommend 3 to 4 learning resources, mixing these types:
+          "youtube" (a video to watch), "article" (blog / tutorial), "documentation" (official docs), "practice" (exercises / problems).
+        - For every resource give a precise "searchQuery" that would find it (e.g. "React useEffect cleanup explained").
+        - Only provide "url" for resources you are highly confident exist, preferring stable top-level pages of
+          well-known sites (official docs, MDN, GeeksforGeeks, freeCodeCamp, W3Schools, LeetCode, etc.).
+          If unsure, set "url" to an empty string. Never invent a YouTube video URL; always leave "url" empty for youtube.
+        - Keep descriptions to one short sentence.
+
+        Return strict JSON object in this exact schema:
+        {
+            "summary": "2-3 lines explaining what the candidate should focus on and why.",
+            "focusAreas": [
+                {
+                    "topic": "Focus area name",
+                    "reason": "Why this needs attention, based on the candidate's performance.",
+                    "resources": [
+                        {
+                            "type": "youtube",
+                            "title": "Resource title",
+                            "description": "What the candidate will learn.",
+                            "searchQuery": "search query to find this resource",
+                            "url": ""
+                        }
+                    ]
+                }
+            ]
+        }
+
+        Important: Return only strict JSON. No markdown, no extra text.
+`);
+
 module.exports = {
+        studyMaterialPrompt,
         questionsAnswerPrompt,
         conceptExplainPrompt,
         mockTestPrompt,

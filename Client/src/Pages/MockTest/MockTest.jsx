@@ -5,6 +5,7 @@ import { motion } from 'framer-motion';
 import DashboardLayout from '../../components/Layouts/DashboardLayout';
 import axiosInstance from '../../utils/axiosInstance';
 import { API_PATHS } from '../../utils/apiPath';
+import StudyMaterialSection from '../../components/StudyMaterial/StudyMaterialSection';
 
 const MockTest = () => {
     const { testId } = useParams();
@@ -15,6 +16,9 @@ const MockTest = () => {
     const [score, setScore] = useState(0);
     const [isLoading, setIsLoading] = useState(true);
     const [errorMsg, setErrorMsg] = useState('');
+    const [studyMaterial, setStudyMaterial] = useState(null);
+    const [isStudyLoading, setIsStudyLoading] = useState(false);
+    const [studyErrorMsg, setStudyErrorMsg] = useState('');
 
     const totalQuestions = mockTestData?.questions?.length || 0;
 
@@ -27,6 +31,7 @@ const MockTest = () => {
         try {
             const response = await axiosInstance.get(API_PATHS.MOCK_TEST.GET_ONE(testId));
             setMockTestData(response.data?.mockTest || null);
+            setStudyMaterial(response.data?.mockTest?.studyMaterial || null);
         } catch (error) {
             console.error('Error fetching mock test:', error);
             setErrorMsg('Failed to fetch mock test. Please try again later.');
@@ -57,6 +62,26 @@ const MockTest = () => {
 
         setScore(computedScore);
         setIsSubmitted(true);
+    };
+
+    const handleGenerateStudyMaterial = async () => {
+        try {
+            setIsStudyLoading(true);
+            setStudyErrorMsg('');
+
+            const response = await axiosInstance.post(API_PATHS.AI.GENERATE_STUDY_MATERIAL, {
+                sourceType: 'mock-test',
+                sourceId: testId,
+                answers,
+            });
+
+            setStudyMaterial(response.data?.studyMaterial || null);
+        } catch (error) {
+            console.error('Study material error:', error);
+            setStudyErrorMsg(error?.response?.data?.message || 'Failed to generate study material. Please try again.');
+        } finally {
+            setIsStudyLoading(false);
+        }
     };
 
     const handleRetake = () => {
@@ -203,6 +228,16 @@ const MockTest = () => {
                                     </>
                                 )}
                             </div>
+
+                            {isSubmitted && (
+                                <StudyMaterialSection
+                                    studyMaterial={studyMaterial}
+                                    isLoading={isStudyLoading}
+                                    errorMsg={studyErrorMsg}
+                                    onGenerate={handleGenerateStudyMaterial}
+                                    description="Get YouTube videos, articles and practice links based on the questions you got wrong."
+                                />
+                            )}
                         </>
                     )}
                 </div>
