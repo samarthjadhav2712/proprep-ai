@@ -4,6 +4,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import DashboardLayout from '../../components/Layouts/DashboardLayout';
 import axiosInstance from '../../utils/axiosInstance';
 import { API_PATHS } from '../../utils/apiPath';
+import StudyMaterialSection from '../../components/StudyMaterial/StudyMaterialSection';
 
 const RobotIcon = () => (
     <svg viewBox="0 0 64 64" className="w-14 h-14" fill="none" xmlns="http://www.w3.org/2000/svg">
@@ -27,6 +28,9 @@ const MockInterview = () => {
     const [feedback, setFeedback] = useState(null);
     const [errorMsg, setErrorMsg] = useState('');
     const [isLoading, setIsLoading] = useState(true);
+    const [studyMaterial, setStudyMaterial] = useState(null);
+    const [isStudyLoading, setIsStudyLoading] = useState(false);
+    const [studyErrorMsg, setStudyErrorMsg] = useState('');
 
     const mediaRecorderRef = useRef(null);
     const chunksRef = useRef([]);
@@ -44,6 +48,10 @@ const MockInterview = () => {
 
             if (session?.feedback) {
                 setFeedback(session.feedback);
+            }
+
+            if (session?.studyMaterial) {
+                setStudyMaterial(session.studyMaterial);
             }
 
             const storedAnswers = localStorage.getItem(`mockInterviewAnswers_${interviewId}`);
@@ -206,6 +214,25 @@ const MockInterview = () => {
             setErrorMsg(message);
         } finally {
             setIsSubmitting(false);
+        }
+    };
+
+    const handleGenerateStudyMaterial = async () => {
+        try {
+            setIsStudyLoading(true);
+            setStudyErrorMsg('');
+
+            const response = await axiosInstance.post(API_PATHS.AI.GENERATE_STUDY_MATERIAL, {
+                sourceType: 'mock-interview',
+                sourceId: interviewId,
+            });
+
+            setStudyMaterial(response.data?.studyMaterial || null);
+        } catch (error) {
+            console.error('Study material error:', error);
+            setStudyErrorMsg(error?.response?.data?.message || 'Failed to generate study material. Please try again.');
+        } finally {
+            setIsStudyLoading(false);
         }
     };
 
@@ -414,6 +441,14 @@ const MockInterview = () => {
                                                 <p className="text-sm text-emerald-700 mt-2">Ideal Answer: {item.idealAnswer || 'Not available.'}</p>
                                             </div>
                                         ))}
+
+                                        <StudyMaterialSection
+                                            studyMaterial={studyMaterial}
+                                            isLoading={isStudyLoading}
+                                            errorMsg={studyErrorMsg}
+                                            onGenerate={handleGenerateStudyMaterial}
+                                            description="Get YouTube videos, articles and practice links based on your interview feedback."
+                                        />
                                     </motion.div>
                                 )}
                             </AnimatePresence>

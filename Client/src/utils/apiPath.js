@@ -15,6 +15,7 @@ export const API_PATHS = {
         GENERATE_MOCK_TEST: "/api/ai/generate-mock-test",
         GENERATE_MOCK_INTERVIEW_QUESTIONS: "/api/ai/generate-mock-interview-questions",
         GENERATE_MOCK_INTERVIEW_FEEDBACK: "/api/ai/generate-mock-interview-feedback",
+        GENERATE_STUDY_MATERIAL: "/api/ai/generate-study-material",
     },
 
     SESSION:{

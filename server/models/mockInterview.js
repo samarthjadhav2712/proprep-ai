@@ -21,6 +21,10 @@ const mockInterviewSchema = new mongoose.Schema(
             default: null,
         },
         completedAt: { type: Date, default: null },
+        studyMaterial: {
+            type: mongoose.Schema.Types.Mixed,
+            default: null,
+        },
     },
     {
         timestamps: true,
