@@ -1,99 +1,78 @@
-const MockInterview = require('../models/mockInterview');
+const MockInterview = require("../models/mockInterview");
+const AppError = require("../utils/AppError");
+const { listUserItems, invalidateUserList } = require("../services/userLists");
 
 // @desc    Create a mock interview session
-// @route   POST /api/mock-interviews/create
+// @route   POST /api/v1/mock-interviews/create
 // @access  Private
 const createMockInterview = async (req, res) => {
-    try {
-        const { role, experience, topicsToFocus, note, questions } = req.body;
-        const userId = req.user.id;
+    const { role, experience, topicsToFocus, note, questions } = req.body; // validated by zod
 
-        if (!role || !experience || !topicsToFocus || !Array.isArray(questions) || questions.length < 5) {
-            return res.status(400).json({ message: 'Please provide role, experience, topics and at least 5 questions.' });
-        }
+    // Accept plain strings or { question } objects, drop blanks, keep at most 8.
+    const normalizedQuestions = questions
+        .map((item) => (typeof item === "string" ? item.trim() : item?.question?.trim()))
+        .filter(Boolean)
+        .slice(0, 8);
 
-        const normalizedQuestions = questions
-            .map((item) => (typeof item === 'string' ? item.trim() : item?.question?.trim()))
-            .filter(Boolean)
-            .slice(0, 8);
-
-        if (normalizedQuestions.length < 5) {
-            return res.status(400).json({ message: 'Question set is invalid for interview mode.' });
-        }
-
-        const mockInterview = await MockInterview.create({
-            user: userId,
-            role,
-            experience,
-            topicsToFocus,
-            note: note || '',
-            questions: normalizedQuestions,
-        });
-
-        res.status(201).json({ success: true, mockInterview });
-    } catch (error) {
-        console.error('Error creating mock interview:', error);
-        res.status(500).json({ message: 'Server error' });
+    if (normalizedQuestions.length < 5) {
+        throw AppError.badRequest("Question set is invalid for interview mode.");
     }
+
+    const mockInterview = await MockInterview.create({
+        user: req.user.id,
+        role,
+        experience,
+        topicsToFocus,
+        note,
+        questions: normalizedQuestions,
+    });
+    await invalidateUserList("mock-interviews", req.user.id);
+
+    res.status(201).json({ success: true, mockInterview });
 };
 
 // @desc    Get all mock interview sessions for user
-// @route   GET /api/mock-interviews/my-interviews
+// @route   GET /api/v1/mock-interviews/my-interviews?limit=12&cursor=...
 // @access  Private
 const getMyMockInterviews = async (req, res) => {
-    try {
-        const interviews = await MockInterview.find({ user: req.user.id }).sort({ createdAt: -1 });
-        res.status(200).json({ success: true, interviews });
-    } catch (error) {
-        console.error('Error fetching mock interviews:', error);
-        res.status(500).json({ success: false, message: 'Server error' });
-    }
+    const { items, pageInfo } = await listUserItems(MockInterview, {
+        type: "mock-interviews",
+        userId: req.user.id,
+        ...req.query,
+        project: {
+            role: 1,
+            experience: 1,
+            topicsToFocus: 1,
+            note: 1,
+            status: 1,
+            questionCount: { $size: { $ifNull: ["$questions", []] } },
+        },
+        res,
+    });
+    res.status(200).json({ success: true, interviews: items, pageInfo });
 };
 
 // @desc    Get mock interview by ID
-// @route   GET /api/mock-interviews/:id
-// @access  Private
+// @route   GET /api/v1/mock-interviews/:id
+// @access  Private (owner only)
 const getMockInterviewById = async (req, res) => {
-    try {
-        const mockInterview = await MockInterview.findById(req.params.id);
-
-        if (!mockInterview) {
-            return res.status(404).json({ success: false, message: 'Mock interview not found' });
-        }
-
-        if (mockInterview.user.toString() !== req.user.id) {
-            return res.status(401).json({ success: false, message: 'Not authorized' });
-        }
-
-        res.status(200).json({ success: true, mockInterview });
-    } catch (error) {
-        console.error('Error fetching mock interview:', error);
-        res.status(500).json({ message: 'Server error' });
+    const mockInterview = await MockInterview.findOne({ _id: req.params.id, user: req.user.id });
+    if (!mockInterview) {
+        throw AppError.notFound("Mock interview not found");
     }
+    res.status(200).json({ success: true, mockInterview });
 };
 
 // @desc    Delete mock interview by ID
-// @route   DELETE /api/mock-interviews/:id
-// @access  Private
+// @route   DELETE /api/v1/mock-interviews/:id
+// @access  Private (owner only)
 const deleteMockInterview = async (req, res) => {
-    try {
-        const mockInterview = await MockInterview.findById(req.params.id);
-
-        if (!mockInterview) {
-            return res.status(404).json({ success: false, message: 'Mock interview not found' });
-        }
-
-        if (mockInterview.user.toString() !== req.user.id) {
-            return res.status(401).json({ success: false, message: 'Not authorized' });
-        }
-
-        await mockInterview.deleteOne();
-
-        res.status(200).json({ success: true, message: 'Mock interview deleted successfully' });
-    } catch (error) {
-        console.error('Error deleting mock interview:', error);
-        res.status(500).json({ message: 'Server error' });
+    const result = await MockInterview.deleteOne({ _id: req.params.id, user: req.user.id });
+    if (result.deletedCount === 0) {
+        throw AppError.notFound("Mock interview not found");
     }
+    await invalidateUserList("mock-interviews", req.user.id);
+    res.status(200).json({ success: true, message: "Mock interview deleted successfully" });
 };
 
 module.exports = {

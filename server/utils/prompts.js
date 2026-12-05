@@ -1,4 +1,4 @@
-const questionsAnswerPrompt = (role, experience, topicsToFocus, numberOfQuestions) => (`
+const questionsAnswerPrompt = (role, experience, topicsToFocus, numberOfQuestions) => `
     You are an AI trained to generate technical interview questions & answers for job candidates.
 
     Task : 
@@ -18,10 +18,9 @@ const questionsAnswerPrompt = (role, experience, topicsToFocus, numberOfQuestion
         ...
     ]
     Important : Do NOT add any extra text . Only return valid JSON . 
-`);
+`;
 
-
-const conceptExplainPrompt = (question) =>(`
+const conceptExplainPrompt = (question) => `
     You are an AI trained to explain complex technical concepts in a simple and easy-to-understand manner.
     
     Task :
@@ -37,9 +36,9 @@ const conceptExplainPrompt = (question) =>(`
     }
     
     Important :  Do NOT add any extra text outside the JSON format . Only return valid JSON .
-`);
+`;
 
-const mockTestPrompt = (role, experience, topicsToFocus, note, numberOfQuestions) => (`
+const mockTestPrompt = (role, experience, topicsToFocus, note, numberOfQuestions) => `
     You are an AI that creates technical mock tests in MCQ format.
 
     Task:
@@ -63,9 +62,9 @@ const mockTestPrompt = (role, experience, topicsToFocus, note, numberOfQuestions
     ]
 
     Important: Return only strict valid JSON. No markdown and no extra text.
-`);
+`;
 
-const mockInterviewQuestionsPrompt = (role, experience, topicsToFocus, note, numberOfQuestions) => (`
+const mockInterviewQuestionsPrompt = (role, experience, topicsToFocus, note, numberOfQuestions) => `
         You are an AI interviewer generating realistic mock interview questions.
 
         Task:
@@ -82,9 +81,9 @@ const mockInterviewQuestionsPrompt = (role, experience, topicsToFocus, note, num
         ]
 
         Important: Output only strict JSON with no extra text.
-`);
+`;
 
-const mockInterviewFeedbackPrompt = ({ role, experience, topicsToFocus, note, qaPairs }) => (`
+const mockInterviewFeedbackPrompt = ({ role, experience, topicsToFocus, note, qaPairs }) => `
         You are a senior interviewer giving consolidated interview feedback.
 
         Context:
@@ -115,9 +114,16 @@ const mockInterviewFeedbackPrompt = ({ role, experience, topicsToFocus, note, qa
 
         Rating scale: 0 to 10.
         Important: Return only strict JSON. No markdown, no extra text.
-`);
+`;
 
-const studyMaterialPrompt = ({ sourceLabel, role, experience, topicsToFocus, performanceSummary, weakAreas }) => (`
+const studyMaterialPrompt = ({
+    sourceLabel,
+    role,
+    experience,
+    topicsToFocus,
+    performanceSummary,
+    weakAreas,
+}) => `
         You are an expert career mentor recommending personalized study material to a job candidate
         after their ${sourceLabel}.
 
@@ -162,13 +168,13 @@ const studyMaterialPrompt = ({ sourceLabel, role, experience, topicsToFocus, per
         }
 
         Important: Return only strict JSON. No markdown, no extra text.
-`);
+`;
 
 module.exports = {
-        studyMaterialPrompt,
-        questionsAnswerPrompt,
-        conceptExplainPrompt,
-        mockTestPrompt,
-        mockInterviewQuestionsPrompt,
-        mockInterviewFeedbackPrompt,
+    studyMaterialPrompt,
+    questionsAnswerPrompt,
+    conceptExplainPrompt,
+    mockTestPrompt,
+    mockInterviewQuestionsPrompt,
+    mockInterviewFeedbackPrompt,
 };

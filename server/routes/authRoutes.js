@@ -1,21 +1,26 @@
-const express = require('express');
-const { registerUser, loginUser , getUserProfile } = require('../controllers/authController');
-const { protect} = require('../middlewares/authMiddleware');
-const upload = require('../middlewares/uploadMiddleware');
+const express = require("express");
+const {
+    registerUser,
+    loginUser,
+    refreshAccessToken,
+    logoutUser,
+    getUserProfile,
+    uploadImage,
+} = require("../controllers/authController");
+const { protect } = require("../middlewares/authMiddleware");
+const { imageUpload } = require("../middlewares/uploadMiddleware");
+const validate = require("../middlewares/validate");
+const { limit } = require("../middlewares/rateLimiter");
+const { registerSchema, loginSchema } = require("../validators/authValidators");
 
 const router = express.Router();
 
-// auth routes
-router.post('/register', registerUser); // Register a new user
-router.post('/login', loginUser); // Login a user
-router.get("/profile", protect, getUserProfile); // Get user profile
-
-router.post("/upload-image", upload.single("image") , (req, res) => {
-    if (!req.file) {
-        return res.status(400).json({ message: 'No file uploaded' });
-    }   
-    const imageUrl = `${req.protocol}://${req.get('host')}/uploads/${req.file.filename}`;
-    res.status(200).json({ imageUrl });
-});
+// limit('auth'): 10 FAILED attempts per 15 min per IP (brute-force protection)
+router.post("/register", limit("auth"), validate({ body: registerSchema }), registerUser);
+router.post("/login", limit("auth"), validate({ body: loginSchema }), loginUser);
+router.post("/refresh", refreshAccessToken); // uses the httpOnly refresh cookie
+router.post("/logout", logoutUser);
+router.get("/profile", protect, getUserProfile);
+router.post("/upload-image", limit("upload"), imageUpload.single("image"), uploadImage);
 
 module.exports = router;

@@ -1,90 +1,72 @@
-const MockTest = require('../models/mockTest');
+const MockTest = require("../models/mockTest");
+const AppError = require("../utils/AppError");
+const { listUserItems, invalidateUserList } = require("../services/userLists");
+
+// Ownership is part of the query ({ _id, user }): one DB call, and someone
+// else's test looks exactly like a missing one (404).
 
 // @desc    Create a mock test
-// @route   POST /api/mock-tests/create
+// @route   POST /api/v1/mock-tests/create
 // @access  Private
 const createMockTest = async (req, res) => {
-    try {
-        const { role, experience, topicsToFocus, note, questions } = req.body;
-        const userId = req.user.id;
+    const { role, experience, topicsToFocus, note, questions } = req.body; // validated by zod
 
-        if (!role || !experience || !topicsToFocus || !Array.isArray(questions) || questions.length === 0) {
-            return res.status(400).json({ message: 'Please provide role, experience, topics, and generated questions.' });
-        }
+    const mockTest = await MockTest.create({
+        user: req.user.id,
+        role,
+        experience,
+        topicsToFocus,
+        note,
+        questions,
+    });
+    await invalidateUserList("mock-tests", req.user.id);
 
-        const mockTest = await MockTest.create({
-            user: userId,
-            role,
-            experience,
-            topicsToFocus,
-            note: note || '',
-            questions,
-        });
-
-        res.status(201).json({ success: true, mockTest });
-    } catch (error) {
-        console.error('Error creating mock test:', error);
-        res.status(500).json({ message: 'Server error' });
-    }
+    res.status(201).json({ success: true, mockTest });
 };
 
 // @desc    Get all mock tests for the logged-in user
-// @route   GET /api/mock-tests/my-tests
+// @route   GET /api/v1/mock-tests/my-tests?limit=12&cursor=...
 // @access  Private
+// The list excludes the heavy fields (every MCQ with options + explanation,
+// and the AI study material); the card only needs the count.
 const getMyMockTests = async (req, res) => {
-    try {
-        const tests = await MockTest.find({ user: req.user.id }).sort({ createdAt: -1 });
-        res.status(200).json({ success: true, tests });
-    } catch (error) {
-        console.error('Error fetching mock tests:', error);
-        res.status(500).json({ success: false, message: 'Server error' });
-    }
+    const { items, pageInfo } = await listUserItems(MockTest, {
+        type: "mock-tests",
+        userId: req.user.id,
+        ...req.query,
+        project: {
+            role: 1,
+            experience: 1,
+            topicsToFocus: 1,
+            note: 1,
+            questionCount: { $size: { $ifNull: ["$questions", []] } },
+        },
+        res,
+    });
+    res.status(200).json({ success: true, tests: items, pageInfo });
 };
 
 // @desc    Get mock test by ID
-// @route   GET /api/mock-tests/:id
-// @access  Private
+// @route   GET /api/v1/mock-tests/:id
+// @access  Private (owner only)
 const getMockTestById = async (req, res) => {
-    try {
-        const mockTest = await MockTest.findById(req.params.id);
-
-        if (!mockTest) {
-            return res.status(404).json({ success: false, message: 'Mock test not found' });
-        }
-
-        if (mockTest.user.toString() !== req.user.id) {
-            return res.status(401).json({ success: false, message: 'Not authorized' });
-        }
-
-        res.status(200).json({ success: true, mockTest });
-    } catch (error) {
-        console.error('Error fetching mock test:', error);
-        res.status(500).json({ message: 'Server error' });
+    const mockTest = await MockTest.findOne({ _id: req.params.id, user: req.user.id });
+    if (!mockTest) {
+        throw AppError.notFound("Mock test not found");
     }
+    res.status(200).json({ success: true, mockTest });
 };
 
 // @desc    Delete a mock test by ID
-// @route   DELETE /api/mock-tests/:id
-// @access  Private
+// @route   DELETE /api/v1/mock-tests/:id
+// @access  Private (owner only)
 const deleteMockTest = async (req, res) => {
-    try {
-        const mockTest = await MockTest.findById(req.params.id);
-
-        if (!mockTest) {
-            return res.status(404).json({ success: false, message: 'Mock test not found' });
-        }
-
-        if (mockTest.user.toString() !== req.user.id) {
-            return res.status(401).json({ success: false, message: 'Not authorized' });
-        }
-
-        await mockTest.deleteOne();
-
-        res.status(200).json({ success: true, message: 'Mock test deleted successfully' });
-    } catch (error) {
-        console.error('Error deleting mock test:', error);
-        res.status(500).json({ message: 'Server error' });
+    const result = await MockTest.deleteOne({ _id: req.params.id, user: req.user.id });
+    if (result.deletedCount === 0) {
+        throw AppError.notFound("Mock test not found");
     }
+    await invalidateUserList("mock-tests", req.user.id);
+    res.status(200).json({ success: true, message: "Mock test deleted successfully" });
 };
 
 module.exports = {
