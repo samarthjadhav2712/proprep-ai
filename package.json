@@ -5,14 +5,14 @@
   "scripts": {
     "prepare": "husky"
   },
-  "lint-staged": {
-    "server/**/*.js": [
-      "eslint --config server/eslint.config.js --fix",
-      "prettier --config server/.prettierrc.json --write"
-    ]
-  },
   "devDependencies": {
     "husky": "^9.1.7",
     "lint-staged": "^16.4.0"
+  },
+  "lint-staged": {
+    "server/**/*.js": [
+      "node server/node_modules/eslint/bin/eslint.js --fix",
+      "node server/node_modules/prettier/bin/prettier.cjs --write"
+    ]
   }
 }
