@@ -78,7 +78,11 @@ const envSchema = z
         // local = server/uploads on disk; s3 = any S3-compatible store (self-hosted RustFS)
         STORAGE_DRIVER: z.enum(["local", "s3"]).default("local"),
         // Where the local driver writes files. Tests point it at a temp folder.
-        UPLOAD_DIR: z.string().default(path.resolve(__dirname, "..", "uploads")),
+        // On Vercel (VERCEL=1 is set automatically) only /tmp is writable, and it's
+        // wiped between cold starts: use STORAGE_DRIVER=s3 there for lasting uploads.
+        UPLOAD_DIR: z
+            .string()
+            .default(process.env.VERCEL ? "/tmp/uploads" : path.resolve(__dirname, "..", "uploads")),
         S3_ENDPOINT: z.string().optional(), // e.g. http://localhost:9000 (RustFS from docker-compose)
         S3_REGION: z.string().default("us-east-1"), // self-hosted stores ignore it, the SDK requires one
         S3_BUCKET: z.string().default("proprep-uploads"),
