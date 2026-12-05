@@ -187,3 +187,9 @@ kubectl -n ingress-nginx port-forward svc/ingress-nginx-controller 8081:80
 - Replicated MongoDB and Redis, real S3, and HTTPS through cert-manager.
 - Alertmanager rules for error rate, latency and an open circuit breaker.
 - Migrate from Ingress to the Gateway API.
+
+---
+
+## License
+
+[MIT](LICENSE) © 2026 Samarth Jadhav
