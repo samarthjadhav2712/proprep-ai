@@ -25,7 +25,7 @@ spec:
       terminationGracePeriodSeconds: 70 # worker.js waits up to 60s for active AI jobs
       containers:
         - name: worker
-          image: ghcr.io/samarthjadhav2712/proprep-api:sha-93e7641
+          image: ghcr.io/samarthjadhav2712/proprep-api:sha-ab89399
           imagePullPolicy: IfNotPresent
           command: ["node", "worker.js"]
           envFrom:
