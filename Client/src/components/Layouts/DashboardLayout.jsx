@@ -1,14 +1,14 @@
-import React, {useContext} from "react";
-import {UserContext} from "../../context/UserContext";
+import React, { useContext } from "react";
+import { UserContext } from "../../context/user-context";
 import Navbar from "./Navbar";
-import { Toaster } from "sonner"; // Import the Toaster
 
-const DashboardLayout = ({children}) => {
-    const {user} = useContext(UserContext);
+/** Shell of every logged-in page: navbar + page content. (Routes are guarded by ProtectedRoute.) */
+const DashboardLayout = ({ children }) => {
+  const { user } = useContext(UserContext);
   return (
-    <div>
-      <Navbar/>
-      {user && <div>{children}</div>}
+    <div className="min-h-screen bg-slate-50">
+      <Navbar />
+      {user && <main>{children}</main>}
     </div>
   );
 };

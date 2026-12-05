@@ -1,40 +1,38 @@
-import React from 'react';
+import React, { useEffect } from 'react';
+import { X } from 'lucide-react';
 
-// Self-contained SVG Icon to remove lucide-react dependency
-const XIcon = (props) => (
-    <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" {...props}>
-        <line x1="18" y1="6" x2="6" y2="18"></line>
-        <line x1="6" y1="6" x2="18" y2="18"></line>
-    </svg>
-);
-
+/**
+ * Side panel below the navbar (top-16 = the navbar's h-16).
+ * When closed it is also `invisible`, so keyboard users can't tab into
+ * off-screen content. Escape closes it.
+ */
 const Drawer = ({ isOpen, onClose, title, children }) => {
+    useEffect(() => {
+        if (!isOpen) return undefined;
+        const onKey = (e) => e.key === 'Escape' && onClose?.();
+        document.addEventListener('keydown', onKey);
+        return () => document.removeEventListener('keydown', onKey);
+    }, [isOpen, onClose]);
+
     return (
-        <div 
-            className={`fixed top-[110px] right-0 z-40 h-[calc(100dvh-64px)] p-6 overflow-y-auto transition-transform bg-white w-full md:w-[40vw] shadow-2xl shadow-gray-800/10 border-l border-gray-200 ${isOpen ? "translate-x-0" : "translate-x-full"}`}
-            tabIndex={-1} 
-            aria-labelledby='drawer-right-label'
+        <aside
+            role="dialog"
+            aria-labelledby="drawer-title"
+            aria-hidden={!isOpen}
+            className={`fixed right-0 top-16 z-30 h-[calc(100dvh-4rem)] w-full overflow-y-auto border-l border-slate-200 bg-white shadow-2xl transition-transform duration-300 md:w-[42vw] lg:w-[36vw] ${
+                isOpen ? 'visible translate-x-0' : 'invisible translate-x-full'
+            }`}
         >
-            {/* Header */}
-            <div className='flex items-center justify-between mb-6'>
-                <h5 id="drawer-right-label" className='flex items-center text-base font-semibold text-gray-800'>
+            <div className="sticky top-0 z-10 flex items-center justify-between border-b border-slate-200 bg-white/95 px-6 py-4 backdrop-blur">
+                <h2 id="drawer-title" className="pr-4 text-base font-semibold text-slate-900">
                     {title}
-                </h5>
-                <button
-                    type="button"
-                    onClick={onClose}
-                    className='text-gray-400 bg-transparent hover:bg-gray-200 hover:text-gray-900 rounded-lg text-sm w-8 h-8 inline-flex items-center justify-center'
-                >
-                    <XIcon />
-                    <span className="sr-only">Close menu</span>
+                </h2>
+                <button type="button" onClick={onClose} className="btn-ghost p-1.5" aria-label="Close panel">
+                    <X className="h-5 w-5" />
                 </button>
             </div>
-            
-            {/* Body content */}
-            <div className='text-lg mb-6'>
-                {children}
-            </div>
-        </div>
+            <div className="px-6 py-5">{children}</div>
+        </aside>
     );
 };
 
