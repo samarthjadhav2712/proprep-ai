@@ -30,3 +30,7 @@ Thumbs.db
 # ---------- Local-only docs & personal files ----------
 Project-docs/
 *.pdf
+
+# ---------- Local-only study notes ----------
+# Project docs and interview notes stay on this machine, not on GitHub.
+docs/
