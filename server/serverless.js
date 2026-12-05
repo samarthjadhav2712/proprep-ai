@@ -2,6 +2,10 @@
  * Vercel (serverless) entry point. server.js is for long-running processes
  * (Docker, Kubernetes); this file is for Vercel.
  *
+ * NAMING: not "vercel.js". Vercel reserves vercel.js/vercel.ts as config
+ * files, and a vercel.js next to vercel.json fails every deploy with
+ * "Multiple configuration files found".
+ *
  * SERVERLESS vs A NORMAL SERVER:
  *  - There is no process we start and keep running. Vercel starts a function
  *    when a request arrives, may reuse it for later requests ("warm"), and
