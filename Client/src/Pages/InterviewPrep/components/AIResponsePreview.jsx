@@ -1,8 +1,41 @@
 import React, { useState } from 'react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
-import { Prism as SyntaxHighlighter } from 'react-syntax-highlighter';
+import { PrismLight as SyntaxHighlighter } from 'react-syntax-highlighter';
 import { oneLight } from 'react-syntax-highlighter/dist/esm/styles/prism';
+import bash from 'react-syntax-highlighter/dist/esm/languages/prism/bash';
+import c from 'react-syntax-highlighter/dist/esm/languages/prism/c';
+import cpp from 'react-syntax-highlighter/dist/esm/languages/prism/cpp';
+import csharp from 'react-syntax-highlighter/dist/esm/languages/prism/csharp';
+import css from 'react-syntax-highlighter/dist/esm/languages/prism/css';
+import docker from 'react-syntax-highlighter/dist/esm/languages/prism/docker';
+import go from 'react-syntax-highlighter/dist/esm/languages/prism/go';
+import java from 'react-syntax-highlighter/dist/esm/languages/prism/java';
+import javascript from 'react-syntax-highlighter/dist/esm/languages/prism/javascript';
+import json from 'react-syntax-highlighter/dist/esm/languages/prism/json';
+import jsx from 'react-syntax-highlighter/dist/esm/languages/prism/jsx';
+import kotlin from 'react-syntax-highlighter/dist/esm/languages/prism/kotlin';
+import markup from 'react-syntax-highlighter/dist/esm/languages/prism/markup';
+import php from 'react-syntax-highlighter/dist/esm/languages/prism/php';
+import python from 'react-syntax-highlighter/dist/esm/languages/prism/python';
+import ruby from 'react-syntax-highlighter/dist/esm/languages/prism/ruby';
+import rust from 'react-syntax-highlighter/dist/esm/languages/prism/rust';
+import sql from 'react-syntax-highlighter/dist/esm/languages/prism/sql';
+import tsx from 'react-syntax-highlighter/dist/esm/languages/prism/tsx';
+import typescript from 'react-syntax-highlighter/dist/esm/languages/prism/typescript';
+import yaml from 'react-syntax-highlighter/dist/esm/languages/prism/yaml';
+
+/*
+ * BUNDLE SIZE: the full Prism build ships ~300 languages (~800 kB). The
+ * "light" build ships none, and we register only the languages interview
+ * answers actually use. Unknown languages still render, just without colours.
+ */
+const LANGUAGES = {
+    bash, sh: bash, shell: bash, c, cpp, csharp, cs: csharp, css, docker, dockerfile: docker, go, java,
+    javascript, js: javascript, json, jsx, kotlin, markup, html: markup, xml: markup, php, python, py: python,
+    ruby, rust, sql, tsx, typescript, ts: typescript, yaml, yml: yaml,
+};
+Object.entries(LANGUAGES).forEach(([name, grammar]) => SyntaxHighlighter.registerLanguage(name, grammar));
 
 // --- Self-contained SVG Icons (replaces react-icons) ---
 const CopyIcon = (props) => (
@@ -25,22 +58,22 @@ const AIResponsePreview = ({ content }) => {
     if (!content) return null;
 
     return (
-        <div className='text-[17px] prose prose-slate max-w-none prose-p:leading-relaxed prose-headings:font-semibold'>
+        <div className='prose prose-slate prose-sm max-w-none sm:prose-base prose-p:leading-relaxed prose-headings:font-semibold prose-headings:text-slate-900 prose-a:text-brand-600 prose-code:before:content-none prose-code:after:content-none prose-pre:bg-transparent prose-pre:p-0'>
             <ReactMarkdown
                 remarkPlugins={[remarkGfm]}
                 components={{
-                    code({ node, className, children, ...props }) {
+                    code({ className, children, ...props }) {
                         const match = /language-(\w+)/.exec(className || "");
                         const language = match ? match[1] : "";
                         return match ? (
                             <CodeBlock code={String(children).replace(/\n$/, '')} language={language} />
                         ) : (
-                            <code className="px-1.5 py-0.5 bg-gray-100 rounded text-[13px] font-mono" {...props}>{children}</code>
+                            <code className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[0.85em] font-medium text-slate-800" {...props}>{children}</code>
                         );
                     },
                     // FIX: Corrected `ref` to `href` in anchor tag
                     a({ children, href }) {
-                        return <a href={href} className='text-blue-600 hover:underline' target="_blank" rel="noopener noreferrer">{children}</a>
+                        return <a href={href} className='text-brand-600 hover:underline' target="_blank" rel="noopener noreferrer">{children}</a>
                     },
                     // FIX: `td` was incorrectly rendering a `thead` tag
                     td({children}) {
@@ -66,20 +99,20 @@ function CodeBlock({ code, language }) {
     const [copied, setCopied] = useState(false);
 
     const copyCode = () => {
-        navigator.clipboard.writeText(code);
+        navigator.clipboard?.writeText(code).catch(() => {});
         setCopied(true);
         // FIX: Increased timeout for better UX
         setTimeout(() => setCopied(false), 2000);
     };
 
     return (
-        <div className='relative my-4 rounded-lg bg-gray-50 border border-gray-200 text-sm'>
-            <div className='flex items-center justify-between px-4 py-1.5 bg-gray-100 border-b border-gray-200'>
+        <div className='not-prose relative my-4 overflow-hidden rounded-lg border border-slate-200 bg-slate-50 text-sm'>
+            <div className='flex items-center justify-between border-b border-slate-200 bg-slate-100 px-4 py-1.5'>
                 <div className='flex items-center gap-2'>
                     <CodeIcon className='text-gray-500' />
                     <span className='text-xs font-semibold text-gray-600 uppercase'>{language || 'Code'}</span>
                 </div>
-                <button onClick={copyCode} className='text-gray-500 hover:text-gray-800' aria-label="Copy Code">
+                <button type="button" onClick={copyCode} className='text-slate-500 hover:text-slate-800' aria-label={copied ? 'Copied' : 'Copy code'}>
                     {copied ? <CheckIcon className="text-green-600" /> : <CopyIcon />}
                 </button>
             </div>

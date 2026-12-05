@@ -1,35 +1,16 @@
 import React from 'react'
-import { Link } from 'react-router-dom'
-import { Brain } from 'lucide-react'
+import Logo from '../ui/Logo'
 import ProfileInfoCard from '../Cards/ProfileInfoCard'
-import { motion } from 'framer-motion'
 
+/** Top bar of the logged-in app. Fixed height (h-16) so the Drawer can sit right below it. */
 const Navbar = () => {
   return (
-    <motion.nav
-      initial={{ opacity: 0, y: -20 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.6, ease: 'easeOut' }}
-      className="sticky top-0 z-40 w-full backdrop-blur-md bg-white/70 border-b border-white/40 shadow-sm"
-    >
-      <div className="container mx-auto px-6 md:px-6 py-3 flex items-center justify-between">
-        {/* Logo + Brand */}
-        <Link to="/dashboard" className="flex items-center gap-3 group">
-          <div className="relative flex items-center justify-center">
-            <div className="absolute w-8 h-8 bg-gradient-to-r blur-md opacity-60 group-hover:opacity-80 transition-opacity duration-300"></div>
-            <Brain className="w-7 h-7 text-cyan-700 relative z-10 group-hover:scale-105 transition-transform duration-300" />
-          </div>
-          <h2 className="text-2xl font-bold tracking-tight text-slate-800 group-hover:text-indigo-600 transition-colors duration-300">
-            ProPrep <span className="text-cyan-600">AI</span>
-          </h2>
-        </Link>
-
-        {/* Profile / Actions */}
-        <div className="flex items-center gap-4">
-          <ProfileInfoCard />
-        </div>
+    <header className="sticky top-0 z-40 h-16 w-full border-b border-slate-200 bg-white/85 backdrop-blur-md">
+      <div className="mx-auto flex h-full max-w-6xl items-center justify-between px-4 sm:px-6 lg:px-8">
+        <Logo to="/dashboard" />
+        <ProfileInfoCard />
       </div>
-    </motion.nav>
+    </header>
   )
 }
 
