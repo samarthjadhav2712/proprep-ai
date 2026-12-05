@@ -26,7 +26,7 @@ const ResourceCard = ({ resource }) => {
     const isSearch = !resource.isDirectLink;
 
     return (
-        <div className="flex flex-col justify-between gap-3 bg-white border border-slate-200 rounded-xl p-4 hover:border-cyan-300 hover:shadow-md transition-all">
+        <div className="flex flex-col justify-between gap-3 rounded-xl border border-slate-200 bg-white p-4 transition-all hover:border-brand-200 hover:shadow-md">
             <div className="flex items-start gap-3">
                 <span className={`shrink-0 w-9 h-9 rounded-lg flex items-center justify-center ${style.icon}`}>
                     <Icon className="w-5 h-5" />
@@ -47,7 +47,7 @@ const ResourceCard = ({ resource }) => {
                     href={resource.url}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1.5 text-xs font-semibold text-cyan-700 hover:text-cyan-900"
+                    className="inline-flex items-center gap-1.5 text-xs font-semibold text-brand-600 hover:text-brand-800"
                 >
                     {resource.type === 'youtube' ? 'Watch on YouTube' : isSearch ? 'Search resource' : 'Open resource'}
                     <ExternalLink className="w-3.5 h-3.5" />
@@ -84,15 +84,15 @@ const StudyMaterialSection = ({ studyMaterial, isLoading, errorMsg, onGenerate, 
         <motion.div
             initial={{ opacity: 0, y: 16 }}
             animate={{ opacity: 1, y: 0 }}
-            className="mt-8 bg-white/90 border border-cyan-100 rounded-2xl p-6 shadow-md"
+            className="card mt-8 p-6 sm:p-8"
         >
             <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
                 <div className="flex items-start gap-3">
-                    <span className="shrink-0 w-10 h-10 rounded-xl bg-gradient-to-br from-cyan-500 to-indigo-500 text-white flex items-center justify-center">
+                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand-50 text-brand-600">
                         <GraduationCap className="w-5 h-5" />
                     </span>
                     <div>
-                        <h2 className="text-xl font-bold text-slate-800">Personalized Study Material</h2>
+                        <h2 className="text-lg font-semibold text-slate-900">Personalised study material</h2>
                         <p className="text-sm text-slate-500 mt-0.5">
                             {hasMaterial
                                 ? `Generated ${moment(studyMaterial.generatedAt).fromNow()}${studyMaterial.performanceSummary ? ` · ${studyMaterial.performanceSummary}` : ''}`
@@ -105,11 +105,7 @@ const StudyMaterialSection = ({ studyMaterial, isLoading, errorMsg, onGenerate, 
                     type="button"
                     onClick={onGenerate}
                     disabled={isLoading}
-                    className={`shrink-0 inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-full text-sm font-semibold transition-all disabled:opacity-60 ${
-                        hasMaterial
-                            ? 'border border-slate-300 text-slate-700 bg-white hover:bg-slate-50'
-                            : 'bg-gradient-to-r from-cyan-500 to-indigo-500 text-white shadow-md hover:shadow-lg'
-                    }`}
+                    className={`shrink-0 ${hasMaterial ? 'btn-secondary' : 'btn-primary'}`}
                 >
                     {isLoading ? (
                         <>
@@ -121,7 +117,7 @@ const StudyMaterialSection = ({ studyMaterial, isLoading, errorMsg, onGenerate, 
                         </>
                     ) : (
                         <>
-                            <Sparkles className="w-4 h-4" /> Get Study Material
+                            <Sparkles className="w-4 h-4" /> Get study material
                         </>
                     )}
                 </button>
@@ -134,20 +130,20 @@ const StudyMaterialSection = ({ studyMaterial, isLoading, errorMsg, onGenerate, 
             {hasMaterial && (
                 <div className="mt-6 space-y-6">
                     {studyMaterial.summary && (
-                        <p className="text-sm text-slate-700 leading-relaxed bg-cyan-50 border border-cyan-100 rounded-xl px-4 py-3">
+                        <p className="rounded-xl border border-brand-100 bg-brand-50/60 px-4 py-3 text-sm leading-relaxed text-slate-700">
                             {studyMaterial.summary}
                         </p>
                     )}
 
                     {focusAreas.map((area, areaIndex) => (
                         <div key={`${area.topic}-${areaIndex}`}>
-                            <h3 className="text-base font-semibold text-slate-800">
+                            <h3 className="text-base font-semibold text-slate-900">
                                 {areaIndex + 1}. {area.topic}
                             </h3>
                             {area.reason && <p className="text-xs text-slate-500 mt-1">{area.reason}</p>}
 
                             <div className="mt-3 grid grid-cols-1 md:grid-cols-2 gap-3">
-                                {area.resources.map((resource, resourceIndex) => (
+                                {(area.resources || []).map((resource, resourceIndex) => (
                                     <ResourceCard key={`${resource.title}-${resourceIndex}`} resource={resource} />
                                 ))}
                             </div>

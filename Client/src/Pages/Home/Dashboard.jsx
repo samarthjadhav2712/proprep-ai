@@ -1,391 +1,335 @@
-import React, { useEffect, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
-import { motion, AnimatePresence } from 'framer-motion'
+import React, { useContext, useEffect, useState } from 'react'
+import { useNavigate, useSearchParams } from 'react-router-dom'
+import { motion } from 'framer-motion'
+import toast from 'react-hot-toast'
+import { BookOpenCheck, ListChecks, Mic, Plus } from 'lucide-react'
 import DashboardLayout from '../../components/Layouts/DashboardLayout'
 import axiosInstance from '../../utils/axiosInstance'
 import { API_PATHS } from '../../utils/apiPath'
+import { formatDate } from '../../utils/helper'
+import { UserContext } from '../../context/user-context'
+import useDocumentTitle from '../../hooks/useDocumentTitle'
 import SummaryCard from '../../components/Cards/SummaryCard'
 import MockTestSummaryCard from '../../components/Cards/MockTestSummaryCard'
 import MockInterviewSummaryCard from '../../components/Cards/MockInterviewSummaryCard'
 import ConfirmationModal from '../../components/Cards/ConfirmationModal'
+import EmptyState from '../../components/ui/EmptyState'
 import CreateSessionForm from './CreateSessionForm'
 import CreateMockTestForm from './CreateMockTestForm'
 import CreateMockInterviewForm from './CreateMockInterviewForm'
 import Modal from '../../components/Modal'
 import { CARD_BG } from '../../utils/data'
 
-// --- Elegant Plus Icon ---
-const PlusIcon = () => (
-  <svg
-    xmlns="http://www.w3.org/2000/svg"
-    width="22"
-    height="22"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth="2"
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    className="text-white"
-  >
-    <line x1="12" y1="5" x2="12" y2="19"></line>
-    <line x1="5" y1="12" x2="19" y2="12"></line>
-  </svg>
+/*
+ * The three kinds of practice, described ONCE. Tabs, buttons, empty states and
+ * delete messages are all generated from this table instead of copy-pasted.
+ */
+const TABS = {
+  sessions: {
+    label: 'Q&A sessions',
+    noun: 'session',
+    icon: BookOpenCheck,
+    description: 'Role-specific interview questions with model answers and AI explanations.',
+    createLabel: 'New session',
+    emptyTitle: 'No sessions yet',
+    emptyText: 'Create a session for a role and get 10 tailored interview questions with answers.',
+  },
+  tests: {
+    label: 'Mock tests',
+    noun: 'mock test',
+    icon: ListChecks,
+    description: 'Multiple-choice tests with instant scoring and an explanation for every answer.',
+    createLabel: 'New mock test',
+    emptyTitle: 'No mock tests yet',
+    emptyText: 'Generate a 10-question MCQ test on your topics and see where you stand.',
+  },
+  interviews: {
+    label: 'AI interviews',
+    noun: 'AI mock interview',
+    icon: Mic,
+    description: 'Voice interviews: the AI asks, you answer out loud, and you get detailed feedback.',
+    createLabel: 'New AI interview',
+    emptyTitle: 'No AI interviews yet',
+    emptyText: 'Practise speaking your answers in a realistic, one-question-at-a-time interview.',
+  },
+}
+
+// Defined OUTSIDE Dashboard: a component declared inside another component is
+// re-created on every render, which remounts it and loses its state.
+const LoadMoreButton = ({ info, onLoad }) =>
+  info?.hasMore ? (
+    <div className="mt-8 flex justify-center">
+      <button className="btn-secondary" onClick={() => onLoad(info.nextCursor)}>
+        Load more
+      </button>
+    </div>
+  ) : null
+
+const CardSkeleton = () => (
+  <div className="card animate-pulse p-5" aria-hidden="true">
+    <div className="flex gap-4">
+      <div className="h-12 w-12 rounded-lg bg-slate-200" />
+      <div className="flex-1 space-y-2 py-1">
+        <div className="h-4 w-2/3 rounded bg-slate-200" />
+        <div className="h-3 w-1/2 rounded bg-slate-100" />
+      </div>
+    </div>
+    <div className="mt-5 flex gap-2">
+      <div className="h-5 w-16 rounded-full bg-slate-100" />
+      <div className="h-5 w-14 rounded-full bg-slate-100" />
+    </div>
+    <div className="mt-4 h-3 w-full rounded bg-slate-100" />
+  </div>
 )
 
-// --- Core Dashboard Component ---
 const Dashboard = () => {
+  useDocumentTitle('Dashboard')
   const navigate = useNavigate()
+  const { user } = useContext(UserContext)
+  const [searchParams, setSearchParams] = useSearchParams()
+  const activeTab = TABS[searchParams.get('tab')] ? searchParams.get('tab') : 'sessions'
+
   const [sessions, setSessions] = useState([])
   const [mockTests, setMockTests] = useState([])
   const [mockInterviews, setMockInterviews] = useState([])
-  const [openCreateModal, setOpenCreateModal] = useState(false)
-  const [openCreateMockTestModal, setOpenCreateMockTestModal] = useState(false)
-  const [openCreateMockInterviewModal, setOpenCreateMockInterviewModal] = useState(false)
-  const [openDeleteAlert, setOpenDeleteAlert] = useState({ open: false, data: null, type: 'session' })
+  const [loading, setLoading] = useState({ sessions: true, tests: true, interviews: true })
+  const [createModal, setCreateModal] = useState(null) // 'sessions' | 'tests' | 'interviews' | null
+  const [openDeleteAlert, setOpenDeleteAlert] = useState({ open: false, data: null, type: 'sessions' })
 
-  const fetchAllSessions = async () => {
+  // Cursor pagination: the API returns 12 items + pageInfo { hasMore, nextCursor }.
+  // "Load more" sends nextCursor back to get the next (older) 12 and APPENDS them.
+  const [pageInfo, setPageInfo] = useState({ sessions: null, tests: null, interviews: null })
+
+  // One generic loader for all three lists (avoids three copies of the same code).
+  const fetchPage = async ({ url, key, field, setItems, cursor }) => {
     try {
-      const response = await axiosInstance.get(API_PATHS.SESSION.GET_ALL)
-      setSessions(response.data?.sessions || [])
+      const response = await axiosInstance.get(url, { params: cursor ? { cursor } : {} })
+      const items = response.data?.[field] || []
+      setItems((prev) => (cursor ? [...prev, ...items] : items))
+      setPageInfo((prev) => ({ ...prev, [key]: response.data?.pageInfo || null }))
     } catch (err) {
-      console.error('Error fetching sessions', err)
-      setSessions([])
+      console.error(`Error fetching ${key}`, err)
+      if (!cursor) setItems([])
+      toast.error(`Couldn't load your ${TABS[key].label.toLowerCase()}. Please refresh.`)
+    } finally {
+      setLoading((prev) => ({ ...prev, [key]: false }))
     }
   }
 
-  const fetchAllMockTests = async () => {
+  const fetchAllSessions = (cursor) =>
+    fetchPage({ url: API_PATHS.SESSION.GET_ALL, key: 'sessions', field: 'sessions', setItems: setSessions, cursor })
+
+  const fetchAllMockTests = (cursor) =>
+    fetchPage({ url: API_PATHS.MOCK_TEST.GET_ALL, key: 'tests', field: 'tests', setItems: setMockTests, cursor })
+
+  const fetchAllMockInterviews = (cursor) =>
+    fetchPage({ url: API_PATHS.MOCK_INTERVIEW.GET_ALL, key: 'interviews', field: 'interviews', setItems: setMockInterviews, cursor })
+
+  const lists = {
+    sessions: { items: sessions, setItems: setSessions, fetch: fetchAllSessions, deleteUrl: API_PATHS.SESSION.DELETE },
+    tests: { items: mockTests, setItems: setMockTests, fetch: fetchAllMockTests, deleteUrl: API_PATHS.MOCK_TEST.DELETE },
+    interviews: { items: mockInterviews, setItems: setMockInterviews, fetch: fetchAllMockInterviews, deleteUrl: API_PATHS.MOCK_INTERVIEW.DELETE },
+  }
+
+  /*
+   * OPTIMISTIC DELETE: remove the card immediately (the UI feels instant), call
+   * the API in the background, and put the card back if the call fails.
+   */
+  const deleteItem = async () => {
+    const { data: item, type } = openDeleteAlert
+    if (!item) return
+    const { items, setItems, deleteUrl } = lists[type]
+    const backup = [...items]
+
+    setItems((current) => current.filter((x) => x._id !== item._id))
+    setOpenDeleteAlert({ open: false, data: null, type })
+
     try {
-      const response = await axiosInstance.get(API_PATHS.MOCK_TEST.GET_ALL)
-      setMockTests(response.data?.tests || [])
+      await axiosInstance.delete(`${deleteUrl}/${item._id}`)
+      toast.success(`Deleted "${item.role}"`)
     } catch (err) {
-      console.error('Error fetching mock tests', err)
-      setMockTests([])
+      console.error(`Error deleting ${TABS[type].noun}:`, err)
+      setItems(backup)
+      toast.error(`Failed to delete "${item.role}". Please try again.`)
     }
   }
-
-  const fetchAllMockInterviews = async () => {
-    try {
-      const response = await axiosInstance.get(API_PATHS.MOCK_INTERVIEW.GET_ALL)
-      setMockInterviews(response.data?.interviews || [])
-    } catch (err) {
-      console.error('Error fetching mock interviews', err)
-      setMockInterviews([])
-    }
-  }
-
-  // --- In Dashboard.jsx ---
-
-const deleteSession = async () => {
-    const sessionToDelete = openDeleteAlert.data;
-    if (!sessionToDelete) return;
-
-    // Keep a backup of the current sessions in case the API call fails
-    const originalSessions = [...sessions];
-
-    // 1. OPTIMISTIC UPDATE: Remove the session from the UI immediately
-    setSessions(currentSessions =>
-        currentSessions.filter(session => session._id !== sessionToDelete._id)
-    );
-
-    // 2. Close the confirmation modal right away
-    setOpenDeleteAlert({ open: false, data: null });
-
-    // 3. Make the API call in the background
-    try {
-        await axiosInstance.delete(`${API_PATHS.SESSION.DELETE}/${sessionToDelete._id}`);
-        // If successful, we don't need to do anything else. The UI is already updated!
-        
-    } catch (err) {
-        console.error("Error deleting session:", err);
-        
-        // 4. ON FAILURE: Revert the UI to its original state
-        setSessions(originalSessions);
-        
-        // Optional but recommended: Show an error message to the user
-        alert(`Failed to delete the "${sessionToDelete.role}" session. Please try again.`);
-    }
-};
-
-const deleteMockTest = async () => {
-  const testToDelete = openDeleteAlert.data;
-  if (!testToDelete) return;
-
-  const originalTests = [...mockTests];
-
-  setMockTests((currentTests) =>
-    currentTests.filter((test) => test._id !== testToDelete._id)
-  );
-
-  setOpenDeleteAlert({ open: false, data: null, type: 'mock-test' });
-
-  try {
-    await axiosInstance.delete(`${API_PATHS.MOCK_TEST.DELETE}/${testToDelete._id}`);
-  } catch (err) {
-    console.error('Error deleting mock test:', err);
-    setMockTests(originalTests);
-    alert(`Failed to delete the "${testToDelete.role}" mock test. Please try again.`);
-  }
-};
-
-const deleteMockInterview = async () => {
-  const interviewToDelete = openDeleteAlert.data;
-  if (!interviewToDelete) return;
-
-  const originalInterviews = [...mockInterviews];
-
-  setMockInterviews((currentInterviews) =>
-    currentInterviews.filter((interview) => interview._id !== interviewToDelete._id)
-  );
-
-  setOpenDeleteAlert({ open: false, data: null, type: 'mock-interview' });
-
-  try {
-    await axiosInstance.delete(`${API_PATHS.MOCK_INTERVIEW.DELETE}/${interviewToDelete._id}`);
-  } catch (err) {
-    console.error('Error deleting mock interview:', err);
-    setMockInterviews(originalInterviews);
-    alert(`Failed to delete the "${interviewToDelete.role}" AI mock interview. Please try again.`);
-  }
-};
 
   useEffect(() => {
     fetchAllSessions()
     fetchAllMockTests()
     fetchAllMockInterviews()
+    // Load once on mount; the fetchers are recreated each render but do the same thing.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  const formatDate = (dateString) => {
-    if (!dateString) return ''
-    return new Date(dateString).toLocaleDateString('en-GB', {
-      day: '2-digit',
-      month: 'short',
-      year: 'numeric',
-    })
+  const setTab = (tab) => setSearchParams(tab === 'sessions' ? {} : { tab }, { replace: true })
+
+  const countLabel = (key) => {
+    const n = lists[key].items.length
+    return loading[key] ? '–' : `${n}${pageInfo[key]?.hasMore ? '+' : ''}`
   }
+
+  const renderCard = (data, index) => {
+    const common = {
+      colors: CARD_BG[index % CARD_BG.length],
+      role: data?.role || 'Untitled',
+      topicsToFocus: data?.topicsToFocus || '',
+      experience: data?.experience ?? '',
+      lastUpdated: formatDate(data?.updatedAt),
+      onDelete: () => setOpenDeleteAlert({ open: true, data, type: activeTab }),
+    }
+    if (activeTab === 'sessions') {
+      return (
+        <SummaryCard
+          {...common}
+          questions={data?.questionCount ?? data?.questions?.length ?? 0}
+          description={data?.description || ''}
+          onSelect={() => navigate(`/interview-prep/${data?._id}`)}
+        />
+      )
+    }
+    if (activeTab === 'tests') {
+      return (
+        <MockTestSummaryCard
+          {...common}
+          questionCount={data?.questionCount ?? data?.questions?.length ?? 0}
+          note={data?.note || ''}
+          onSelect={() => navigate(`/mock-test/${data?._id}`)}
+        />
+      )
+    }
+    return (
+      <MockInterviewSummaryCard
+        {...common}
+        questionCount={data?.questionCount ?? data?.questions?.length ?? 0}
+        note={data?.note || ''}
+        status={data?.status || 'in-progress'}
+        onSelect={() => navigate(`/ai-mock-interview/${data?._id}`)}
+      />
+    )
+  }
+
+  const tab = TABS[activeTab]
+  const { items } = lists[activeTab]
+  const firstName = user?.name?.split(' ')[0]
 
   return (
     <DashboardLayout>
-      <motion.div
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        transition={{ duration: 0.6, ease: 'easeOut' }}
-        className="relative min-h-screen px-6 md:px-10 py-10 bg-gradient-to-br from-white via-gray-50 to-gray-100"
-      >
-        {/* Header Gradient Glow */}
-        <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[60vw] h-[30vh] bg-gradient-to-r from-indigo-200/40 to-cyan-200/40 blur-[100px] rounded-full -z-10"></div>
-
-        {/* Page Header */}
-        <div className="flex flex-col md:flex-row items-center justify-between mb-8">
-          <div>
-            <h1 className="text-3xl font-bold text-slate-800 tracking-tight">
-              Your <span className="text-cyan-600">Interview Prep Sessions</span>
-            </h1>
-            <p className="text-sm text-gray-500 mt-1">
-              Manage, review, and expand your personalized AI interview experiences.
-            </p>
-          </div>
+      <div className="page">
+        {/* Header */}
+        <div className="flex flex-col gap-1">
+          <h1 className="text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
+            Welcome back{firstName ? `, ${firstName}` : ''}
+          </h1>
+          <p className="text-sm text-slate-500">Pick up where you left off, or start a new practice round.</p>
         </div>
 
-        {/* Sessions Grid */}
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-4">
-          <h2 className="text-xl font-semibold text-slate-700"> Sessions</h2>
-          <motion.button
-            whileHover={{ scale: 1.05 }}
-            whileTap={{ scale: 0.97 }}
-            className="w-fit flex items-center gap-3 bg-gradient-to-r from-indigo-500 to-cyan-500 text-white font-medium px-5 py-2.5 rounded-full shadow-lg hover:shadow-xl transition-all"
-            onClick={() => setOpenCreateModal(true)}
-          >
-            <PlusIcon />
-            Add New Session
-          </motion.button>
-        </div>
-        <AnimatePresence>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-7">
-            {sessions?.length > 0 ? (
-              sessions.map((data, index) => (
-                <motion.div
-                  key={data._id}
-                  initial={{ opacity: 0, y: 30 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0 }}
-                  transition={{ duration: 0.3, delay: index * 0.05 }}
-                >
-                  <SummaryCard
-                    colors={CARD_BG[index % CARD_BG.length]}
-                    role={data?.role || ''}
-                    topicsToFocus={data?.topicsToFocus || ''}
-                    experience={data?.experience || '-'}
-                    questions={data?.questions?.length || ''}
-                    description={data?.description || ''}
-                    lastUpdated={formatDate(data?.updatedAt)}
-                    onSelect={() => navigate(`/interview-prep/${data?._id}`)}
-                    onDelete={() => setOpenDeleteAlert({ open: true, data, type: 'session' })}
-                  />
-                </motion.div>
-              ))
-            ) : (
-              <motion.div
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                className="col-span-full text-center text-gray-500 py-10"
+        {/* Overview: one tile per practice type, doubles as a shortcut to its tab */}
+        <div className="mt-6 grid grid-cols-3 gap-3 sm:gap-4">
+          {Object.entries(TABS).map(([key, t]) => {
+            const Icon = t.icon
+            return (
+              <button
+                key={key}
+                type="button"
+                onClick={() => setTab(key)}
+                className={`card flex flex-col items-start gap-2 p-3 text-left transition-colors sm:flex-row sm:items-center sm:gap-4 sm:p-4 ${
+                  activeTab === key ? 'border-brand-300 ring-1 ring-brand-200' : 'hover:border-slate-300'
+                }`}
               >
-                No sessions found. Start by creating a new one!
-              </motion.div>
-            )}
-          </div>
-        </AnimatePresence>
-
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mt-10 mb-4">
-          <h2 className="text-xl font-semibold text-slate-700">Mock Tests</h2>
-          <motion.button
-            whileHover={{ scale: 1.05 }}
-            whileTap={{ scale: 0.97 }}
-            className="w-fit flex items-center gap-3 bg-gradient-to-r from-emerald-500 to-teal-500 text-white font-medium px-5 py-2.5 rounded-full shadow-lg hover:shadow-xl transition-all"
-            onClick={() => setOpenCreateMockTestModal(true)}
-          >
-            <PlusIcon />
-            Create Mock Test
-          </motion.button>
+                <span className="hidden h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-brand-50 text-brand-600 sm:flex">
+                  <Icon className="h-5 w-5" aria-hidden="true" />
+                </span>
+                <span>
+                  <span className="block text-xl font-bold text-slate-900 sm:text-2xl">{countLabel(key)}</span>
+                  <span className="block text-xs text-slate-500 sm:text-sm">{t.label}</span>
+                </span>
+              </button>
+            )
+          })}
         </div>
-        <AnimatePresence>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-7">
-            {mockTests?.length > 0 ? (
-              mockTests.map((data, index) => (
-                <motion.div
-                  key={data._id}
-                  initial={{ opacity: 0, y: 30 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0 }}
-                  transition={{ duration: 0.3, delay: index * 0.05 }}
-                >
-                  <MockTestSummaryCard
-                    colors={CARD_BG[index % CARD_BG.length]}
-                    role={data?.role || ''}
-                    topicsToFocus={data?.topicsToFocus || ''}
-                    experience={Number(data?.experience) || data?.experience || '-'}
-                    questionCount={data?.questions?.length || 0}
-                    note={data?.note || ''}
-                    lastUpdated={formatDate(data?.updatedAt)}
-                    onSelect={() => navigate(`/mock-test/${data?._id}`)}
-                    onDelete={() => setOpenDeleteAlert({ open: true, data, type: 'mock-test' })}
-                  />
-                </motion.div>
-              ))
-            ) : (
-              <motion.div
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                className="col-span-full text-center text-gray-500 py-10"
-              >
-                No mock tests found. Create one and start practicing MCQs!
-              </motion.div>
-            )}
-          </div>
-        </AnimatePresence>
 
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mt-10 mb-4">
-          <h2 className="text-xl font-semibold text-slate-700">AI Mock Interview</h2>
-          <motion.button
-            whileHover={{ scale: 1.05 }}
-            whileTap={{ scale: 0.97 }}
-            className="w-fit flex items-center gap-3 bg-gradient-to-r from-orange-500 to-amber-500 text-white font-medium px-5 py-2.5 rounded-full shadow-lg hover:shadow-xl transition-all"
-            onClick={() => setOpenCreateMockInterviewModal(true)}
-          >
-            <PlusIcon />
-            AI Mock Interview
-          </motion.button>
+        {/* Tabs */}
+        <div className="mt-8 flex flex-col gap-4 border-b border-slate-200 sm:flex-row sm:items-end sm:justify-between">
+          <nav className="-mb-px flex gap-6 overflow-x-auto" role="tablist" aria-label="Practice type">
+            {Object.entries(TABS).map(([key, t]) => (
+              <button
+                key={key}
+                role="tab"
+                aria-selected={activeTab === key}
+                onClick={() => setTab(key)}
+                className={`whitespace-nowrap border-b-2 pb-3 text-sm font-medium transition-colors ${
+                  activeTab === key
+                    ? 'border-brand-600 text-brand-700'
+                    : 'border-transparent text-slate-500 hover:border-slate-300 hover:text-slate-700'
+                }`}
+              >
+                {t.label}
+              </button>
+            ))}
+          </nav>
+          <button className="btn-primary mb-3 w-fit" onClick={() => setCreateModal(activeTab)}>
+            <Plus className="h-4 w-4" aria-hidden="true" />
+            {tab.createLabel}
+          </button>
         </div>
-        <AnimatePresence>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-7">
-            {mockInterviews?.length > 0 ? (
-              mockInterviews.map((data, index) => (
-                <motion.div
-                  key={data._id}
-                  initial={{ opacity: 0, y: 30 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0 }}
-                  transition={{ duration: 0.3, delay: index * 0.05 }}
-                >
-                  <MockInterviewSummaryCard
-                    colors={CARD_BG[index % CARD_BG.length]}
-                    role={data?.role || ''}
-                    topicsToFocus={data?.topicsToFocus || ''}
-                    experience={Number(data?.experience) || data?.experience || '-'}
-                    questionCount={data?.questions?.length || 0}
-                    note={data?.note || ''}
-                    status={data?.status || 'in-progress'}
-                    lastUpdated={formatDate(data?.updatedAt)}
-                    onSelect={() => navigate(`/ai-mock-interview/${data?._id}`)}
-                    onDelete={() => setOpenDeleteAlert({ open: true, data, type: 'mock-interview' })}
-                  />
-                </motion.div>
-              ))
-            ) : (
+
+        <p className="mt-4 text-sm text-slate-500">{tab.description}</p>
+
+        {/* List */}
+        <div role="tabpanel" className="mt-5 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
+          {loading[activeTab] ? (
+            [0, 1, 2].map((i) => <CardSkeleton key={i} />)
+          ) : items.length > 0 ? (
+            items.map((data, index) => (
               <motion.div
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                className="col-span-full text-center text-gray-500 py-10"
+                key={data._id}
+                initial={{ opacity: 0, y: 12 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.25, delay: Math.min(index, 8) * 0.03 }}
               >
-                No AI mock interviews found. Create one for a voice-based interview simulation.
+                {renderCard(data, index)}
               </motion.div>
-            )}
-          </div>
-        </AnimatePresence>
+            ))
+          ) : (
+            <EmptyState
+              icon={tab.icon}
+              title={tab.emptyTitle}
+              description={tab.emptyText}
+              action={
+                <button className="btn-primary" onClick={() => setCreateModal(activeTab)}>
+                  <Plus className="h-4 w-4" aria-hidden="true" />
+                  {tab.createLabel}
+                </button>
+              }
+            />
+          )}
+        </div>
+        <LoadMoreButton info={pageInfo[activeTab]} onLoad={lists[activeTab].fetch} />
+      </div>
 
-        {/* Delete Confirmation */}
-        <ConfirmationModal
-          isOpen={openDeleteAlert.open}
-          message={`Are you sure you want to delete the "${openDeleteAlert.data?.role}" ${openDeleteAlert.type === 'mock-test' ? 'mock test' : openDeleteAlert.type === 'mock-interview' ? 'AI mock interview' : 'session'}?`}
-          onConfirm={openDeleteAlert.type === 'mock-test' ? deleteMockTest : openDeleteAlert.type === 'mock-interview' ? deleteMockInterview : deleteSession}
-          onCancel={() => setOpenDeleteAlert({ open: false, data: null, type: 'session' })}
-        />
+      {/* Delete confirmation */}
+      <ConfirmationModal
+        isOpen={openDeleteAlert.open}
+        title={`Delete ${TABS[openDeleteAlert.type]?.noun}?`}
+        message={`"${openDeleteAlert.data?.role}" and all of its content will be permanently deleted. This can't be undone.`}
+        confirmLabel="Delete"
+        onConfirm={deleteItem}
+        onCancel={() => setOpenDeleteAlert({ open: false, data: null, type: activeTab })}
+      />
 
-        {/* Create Session Modal */}
-        <Modal
-          isOpen={openCreateModal}
-          onClose={() => setOpenCreateModal(false)}
-          hideHeader
-        >
-          <div className="p-2">
-            <CreateSessionForm onClose={() => {
-              setOpenCreateModal(false)
-              fetchAllSessions()
-            }} />
-          </div>
-        </Modal>
-
-        {/* Create Mock Test Modal */}
-        <Modal
-          isOpen={openCreateMockTestModal}
-          onClose={() => setOpenCreateMockTestModal(false)}
-          hideHeader
-        >
-          <div className="p-2">
-            <CreateMockTestForm onClose={() => {
-              setOpenCreateMockTestModal(false)
-              fetchAllMockTests()
-            }} />
-          </div>
-        </Modal>
-
-        {/* Create AI Mock Interview Modal */}
-        <Modal
-          isOpen={openCreateMockInterviewModal}
-          onClose={() => setOpenCreateMockInterviewModal(false)}
-          hideHeader
-        >
-          <div className="p-2">
-            <CreateMockInterviewForm onClose={() => {
-              setOpenCreateMockInterviewModal(false)
-              fetchAllMockInterviews()
-            }} />
-          </div>
-        </Modal>
-      </motion.div>
+      {/* Create modals */}
+      <Modal isOpen={createModal === 'sessions'} onClose={() => setCreateModal(null)} hideHeader size="lg" title="New session">
+        <CreateSessionForm onClose={() => { setCreateModal(null); fetchAllSessions() }} />
+      </Modal>
+      <Modal isOpen={createModal === 'tests'} onClose={() => setCreateModal(null)} hideHeader size="lg" title="New mock test">
+        <CreateMockTestForm onClose={() => { setCreateModal(null); fetchAllMockTests() }} />
+      </Modal>
+      <Modal isOpen={createModal === 'interviews'} onClose={() => setCreateModal(null)} hideHeader size="lg" title="New AI interview">
+        <CreateMockInterviewForm onClose={() => { setCreateModal(null); fetchAllMockInterviews() }} />
+      </Modal>
     </DashboardLayout>
   )
 }
 
 export default Dashboard
- 

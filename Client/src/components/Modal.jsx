@@ -1,75 +1,62 @@
-import React from 'react';
+import React, { useEffect } from 'react';
+import { X } from 'lucide-react';
 
-const Modal = ({ children, isOpen, onClose, title, hideHeader }) => {
+/**
+ * Accessible modal dialog:
+ *  - closes on overlay click, the X button and the Escape key
+ *  - locks page scrolling while open
+ *  - role="dialog" + aria-modal so screen readers treat it as a dialog
+ */
+const Modal = ({ children, isOpen, onClose, title, hideHeader, size = 'md' }) => {
+    useEffect(() => {
+        if (!isOpen) return undefined;
+        const onKey = (e) => e.key === 'Escape' && onClose?.();
+        document.addEventListener('keydown', onKey);
+        const previousOverflow = document.body.style.overflow;
+        document.body.style.overflow = 'hidden';
+        return () => {
+            document.removeEventListener('keydown', onKey);
+            document.body.style.overflow = previousOverflow;
+        };
+    }, [isOpen, onClose]);
+
     if (!isOpen) return null;
 
-    // This function stops the modal from closing when the content inside is clicked.
-    const handleContentClick = (e) => {
-        e.stopPropagation();
-    };
+    const widths = { md: 'max-w-md', lg: 'max-w-xl' };
 
     return (
-        <div 
-            className='fixed inset-0 z-50 flex justify-center items-center w-full h-full bg-black/50 backdrop-blur-sm animate-fade-in'
-            onClick={onClose} // Close modal when clicking the overlay
+        <div
+            className="animate-fade-in fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-sm"
+            onClick={onClose}
         >
-            {/* Modal content */}
-            <div 
-                className='relative flex flex-col bg-white shadow-2xl rounded-xl overflow-hidden w-full max-w-md m-4 animate-scale-up'
-                onClick={handleContentClick}
+            <div
+                role="dialog"
+                aria-modal="true"
+                aria-label={title}
+                className={`animate-scale-up relative flex max-h-[90vh] w-full ${widths[size] || widths.md} flex-col overflow-hidden rounded-2xl bg-white shadow-2xl`}
+                onClick={(e) => e.stopPropagation()}
             >
-                {/* Modal Header */}
-                {
-                    !hideHeader && (
-                        <div className='flex items-center justify-between p-5 border-b border-gray-200'>
-                            <h3 className='text-lg font-semibold text-gray-800'>{title}</h3>
-                            <button 
-                                type="button" 
-                                className='text-gray-400 bg-transparent hover:bg-gray-200 hover:text-gray-900 rounded-lg text-sm w-8 h-8 flex justify-center items-center' 
-                                onClick={onClose}
-                                aria-label="Close modal"
-                            >
-                                <svg className='w-4 h-4' aria-hidden="true" xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 14 14'>
-                                    {/* Corrected SVG path for a close icon (X) */}
-                                    <path 
-                                        stroke='currentColor' 
-                                        strokeLinecap='round' 
-                                        strokeLinejoin='round' 
-                                        strokeWidth='2' 
-                                        d='m1 1 6 6m0 0 6 6M7 7l6-6M7 7l-6 6'
-                                    />
-                                </svg>
-                            </button>
-                        </div>
-                    )
-                }
-                
-                {/* Close button for modals without a header */}
-                {
-                    hideHeader && (
-                        <button 
-                            type="button" 
-                            className='absolute top-3 right-3 text-gray-400 bg-white/50 hover:bg-gray-200 rounded-full p-1.5'
-                            onClick={onClose}
-                            aria-label="Close modal"
-                        >
-                             <svg className='w-4 h-4' aria-hidden="true" xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 14 14'>
-                                <path 
-                                    stroke='currentColor' 
-                                    strokeLinecap='round' 
-                                    strokeLinejoin='round' 
-                                    strokeWidth='2' 
-                                    d='m1 1 6 6m0 0 6 6M7 7l6-6M7 7l-6 6'
-                                />
-                            </svg>
+                {!hideHeader && (
+                    <div className="flex items-center justify-between border-b border-slate-200 px-5 py-4">
+                        <h3 className="text-base font-semibold text-slate-900">{title}</h3>
+                        <button type="button" className="btn-ghost p-1.5" onClick={onClose} aria-label="Close dialog">
+                            <X className="h-4 w-4" />
                         </button>
-                    )
-                }
+                    </div>
+                )}
 
-                {/* Modal Body (Scrollable) */}
-                <div className='flex-1 p-5 overflow-y-auto'>
-                    {children}
-                </div>
+                {hideHeader && (
+                    <button
+                        type="button"
+                        className="absolute right-3 top-3 z-10 rounded-full p-1.5 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700"
+                        onClick={onClose}
+                        aria-label="Close dialog"
+                    >
+                        <X className="h-4 w-4" />
+                    </button>
+                )}
+
+                <div className="flex-1 overflow-y-auto">{children}</div>
             </div>
         </div>
     );

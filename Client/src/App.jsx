@@ -1,41 +1,56 @@
-import React from 'react'
-import {BrowserRouter as Router , Routes , Route} from "react-router-dom";
-import {Toaster} from "react-hot-toast";
-import Login from "./Pages/Auth/Login"
-import Signup from "./Pages/Auth/Signup"
-import LandingPage from "./Pages/LandingPage"
-import Dashboard from "./Pages/Home/Dashboard"
-import InterviewPrep from "./Pages/InterviewPrep/InterviewPrep"
-import MockTest from "./Pages/MockTest/MockTest"
-import MockInterview from "./Pages/MockInterview/MockInterview"
-import {UserProvider} from "./context/UserContext"
+import React, { Suspense, lazy } from 'react'
+import { BrowserRouter as Router, Routes, Route } from "react-router-dom";
+import { Toaster } from "react-hot-toast";
+import { UserProvider } from "./context/UserContext"
+import ErrorBoundary from "./components/ErrorBoundary"
+import ProtectedRoute from "./components/routing/ProtectedRoute"
+import { PageLoader } from "./components/ui/Spinner"
+
+/*
+ * CODE SPLITTING (route-based lazy loading)
+ * Each page is its own JS chunk, downloaded only when that route is visited.
+ * A smaller first download means a faster first paint, which matters most on
+ * mobile networks.
+ */
+const LandingPage = lazy(() => import("./Pages/LandingPage"));
+const AuthPage = lazy(() => import("./Pages/Auth/AuthPage"));
+const Dashboard = lazy(() => import("./Pages/Home/Dashboard"));
+const InterviewPrep = lazy(() => import("./Pages/InterviewPrep/InterviewPrep"));
+const MockTest = lazy(() => import("./Pages/MockTest/MockTest"));
+const MockInterview = lazy(() => import("./Pages/MockInterview/MockInterview"));
+const NotFound = lazy(() => import("./Pages/NotFound"));
 
 const App = () => {
   return (
-    <UserProvider>
-    <div>
-      <Router>
-        <Routes>
-          <Route path ="/" element = {<LandingPage/>}/>
-          <Route path ="/login" element = {<Login/>}/>
-          <Route path ="/signup" element = {<Signup/>}/>
-          <Route path ="/dashboard" element = {<Dashboard/>}/>
-          <Route path ="/interview-prep/:sessionId" element = {<InterviewPrep/>}/>
-          <Route path ="/mock-test/:testId" element = {<MockTest/>}/>
-          <Route path ="/ai-mock-interview/:interviewId" element = {<MockInterview/>}/>
-        </Routes>
-      </Router>
+    <ErrorBoundary>
+      <UserProvider>
+        <Router>
+          <Suspense fallback={<PageLoader />}>
+            <Routes>
+              <Route path="/" element={<LandingPage />} />
+              <Route path="/login" element={<AuthPage mode="login" />} />
+              <Route path="/signup" element={<AuthPage mode="signup" />} />
 
-      <Toaster
-      toastOptions={{
-        className:"",
-        style:{
-          fontSize:"13px",
-        }
-      }}
-      />
-    </div>
-    </UserProvider>
+              {/* Logged-in area: redirects to /login (and back) when there's no session. */}
+              <Route path="/dashboard" element={<ProtectedRoute><Dashboard /></ProtectedRoute>} />
+              <Route path="/interview-prep/:sessionId" element={<ProtectedRoute><InterviewPrep /></ProtectedRoute>} />
+              <Route path="/mock-test/:testId" element={<ProtectedRoute><MockTest /></ProtectedRoute>} />
+              <Route path="/ai-mock-interview/:interviewId" element={<ProtectedRoute><MockInterview /></ProtectedRoute>} />
+
+              <Route path="*" element={<NotFound />} />
+            </Routes>
+          </Suspense>
+        </Router>
+
+        <Toaster
+          position="top-center"
+          toastOptions={{
+            duration: 4000,
+            style: { fontSize: "14px", borderRadius: "10px", border: "1px solid #e2e8f0" },
+          }}
+        />
+      </UserProvider>
+    </ErrorBoundary>
   )
 }
 

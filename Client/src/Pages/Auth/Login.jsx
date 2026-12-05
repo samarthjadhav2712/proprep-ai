@@ -1,17 +1,11 @@
 import React, { useContext, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { validateEmail } from '../../utils/helper';
 import Input from '../../components/Inputs/Input';
+import Spinner from '../../components/ui/Spinner';
 import axiosInstance from '../../utils/axiosInstance';
 import { API_PATHS } from '../../utils/apiPath';
-import { UserContext } from '../../context/UserContext';
-
-const LoaderIcon = () => (
-    <svg className="animate-spin h-5 w-5 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
-        <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
-        <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-    </svg>
-);
+import { UserContext } from '../../context/user-context';
 
 const Login = ({ setCurrentPage }) => {
     const [email, setEmail] = useState("");
@@ -19,6 +13,7 @@ const Login = ({ setCurrentPage }) => {
     const [error, setError] = useState(null);
     const [isLoading, setIsLoading] = useState(false);
     const navigate = useNavigate();
+    const location = useLocation();
     const { updateUser } = useContext(UserContext);
 
     const handleLogin = async (e) => {
@@ -40,7 +35,8 @@ const Login = ({ setCurrentPage }) => {
             if (token) {
                 localStorage.setItem("token", token);
                 updateUser(response.data);
-                navigate("/dashboard");
+                // Back to the page that required login (ProtectedRoute saved it), else the dashboard.
+                navigate(location.state?.from || "/dashboard", { replace: true });
             }
         } catch (error) {
             setError(error.response?.data?.message || "Something went wrong, please try again!");
@@ -50,19 +46,20 @@ const Login = ({ setCurrentPage }) => {
     };
 
     return (
-        <div className='w-full max-w-sm p-8'>
-            <div className='text-center mb-8'>
-                <h3 className='text-2xl font-bold text-slate-800'>Welcome Back!</h3>
-                <p className='text-sm text-slate-500 mt-1'>Please enter your details to log in.</p>
+        <div className="w-full p-8">
+            <div className="mb-8">
+                <h3 className="text-2xl font-bold tracking-tight text-slate-900">Welcome back</h3>
+                <p className="mt-1 text-sm text-slate-500">Log in to continue your interview preparation.</p>
             </div>
 
-            <form onSubmit={handleLogin} className="space-y-5">
+            <form onSubmit={handleLogin} className="space-y-5" noValidate>
                 <Input
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
-                    label="Email Address"
-                    placeholder="john@example.com"
+                    label="Email address"
+                    placeholder="you@example.com"
                     type="email"
+                    autoComplete="email"
                 />
                 <Input
                     value={password}
@@ -70,26 +67,23 @@ const Login = ({ setCurrentPage }) => {
                     label="Password"
                     placeholder="Enter your password"
                     type="password"
+                    autoComplete="current-password"
                 />
 
-                {error && <p className='text-red-500 text-sm text-center'>{error}</p>}
+                {error && (
+                    <p role="alert" className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700">
+                        {error}
+                    </p>
+                )}
 
-                <button
-                    type="submit"
-                    disabled={isLoading}
-                    className='w-full mt-2 flex items-center justify-center bg-gradient-to-r from-sky-500 to-blue-600 text-white font-semibold py-3 rounded-lg hover:shadow-lg transition-shadow duration-300 shadow-md disabled:opacity-70'
-                >
-                    {isLoading ? <LoaderIcon /> : 'Login'}
+                <button type="submit" disabled={isLoading} className="btn-primary w-full py-3">
+                    {isLoading ? <><Spinner /> Logging in...</> : 'Log in'}
                 </button>
 
-                <p className='text-sm text-slate-600 pt-4 text-center'>
+                <p className="pt-2 text-center text-sm text-slate-600">
                     Don't have an account?{" "}
-                    <button
-                        type="button"
-                        className='font-semibold text-blue-600 hover:underline'
-                        onClick={() => setCurrentPage("signup")}
-                    >
-                        Sign Up
+                    <button type="button" className="font-semibold text-brand-600 hover:underline" onClick={() => setCurrentPage("signup")}>
+                        Sign up
                     </button>
                 </p>
             </form>
