@@ -1,86 +1,73 @@
 const Question = require("../models/question");
 const Session = require("../models/session");
+const AppError = require("../utils/AppError");
+const { invalidateUserList } = require("../services/userLists");
 
-// desc  Add additional questions to an existing session
-// route  PUT /api/questions/add
-// access Private
+/*
+ * SECURITY FIX (IDOR): none of these handlers checked ownership before. Any
+ * logged-in user could pin, edit notes on, or add questions to ANOTHER user's
+ * session just by sending its id.
+ *
+ * A question has no `user` field: it belongs to a session, which belongs to a
+ * user. So ownership is checked through the session.
+ */
 
-exports.addQuestionsToSession = async (req, res) => {
-    try{
-            const { sessionId, questions } = req.body;
-            if(!sessionId || !questions || !Array.isArray(questions) || questions.length === 0) {
-                return res.status(400).json({ message: "Session ID and questions are required" });
-            }
+/** Loads a question only if it belongs to one of the user's sessions. */
+const findOwnedQuestion = async (questionId, userId) => {
+    const question = await Question.findById(questionId);
+    if (!question) throw AppError.notFound("Question not found");
 
-            const session = await Session.findById(sessionId);
+    const ownsSession = await Session.exists({ _id: question.session, user: userId });
+    if (!ownsSession) throw AppError.notFound("Question not found"); // don't reveal it exists
 
-            if(!session) {
-                return res.status(404).json({ message: "Session not found" });
-            }   
-
-            // create new questions
-            const createdQuestions = await Question.insertMany(
-                questions.map((q) => ({ 
-                    session: sessionId,
-                    question : q.question,
-                    answer: q.answer,
-            }))
-            );
-
-            // update session with new question IDs
-            session.questions.push(...createdQuestions.map((q) => q._id));
-            await session.save();
-
-            res.status(200).json({ message: "Questions added to session", questions: createdQuestions });
-    }
-    catch(error){
-        console.error("Error adding questions to session:", error);
-        res.status(500).json({ message: "Server error" });
-    }
+    return question;
 };
 
-// desc  Toggle pin/unpin a question
-// route  PUT /api/questions/:id/pin
-// access Private
+// @desc    Add additional questions to an existing session
+// @route   POST /api/v1/questions/add
+// @access  Private (owner only)
+exports.addQuestionsToSession = async (req, res) => {
+    const { sessionId, questions } = req.body; // validated by zod
 
+    const session = await Session.findOne({ _id: sessionId, user: req.user.id });
+    if (!session) {
+        throw AppError.notFound("Session not found");
+    }
+
+    const createdQuestions = await Question.insertMany(
+        questions.map((q) => ({ session: sessionId, question: q.question, answer: q.answer }))
+    );
+
+    session.questions.push(...createdQuestions.map((q) => q._id));
+    await session.save();
+    await invalidateUserList("sessions", req.user.id); // question count changed
+
+    res.status(200).json({ message: "Questions added to session", questions: createdQuestions });
+};
+
+// @desc    Toggle pin/unpin a question
+// @route   POST /api/v1/questions/:id/pin
+// @access  Private (owner only)
 exports.togglePinQuestion = async (req, res) => {
-    try{
-        const question = await Question.findById(req.params.id);
-        if(!question){
-            return res.status(404).json({ success : false , message: "Question not found" });
-        }
+    const question = await findOwnedQuestion(req.params.id, req.user.id);
 
-        question.isPinned = !question.isPinned;
-        await question.save();
+    question.isPinned = !question.isPinned;
+    await question.save();
 
-        res.status(200).json({ message: `Question ${question.isPinned ? "pinned" : "unpinned"} successfully`, question });
-    }
-    catch(error){
-        console.error("Error toggling pin status:", error);
-        res.status(500).json({ message: "Server error" });
-    }
-}
+    res.status(200).json({
+        message: `Question ${question.isPinned ? "pinned" : "unpinned"} successfully`,
+        question,
+    });
+};
 
-// desc  Update note for a question
-// route  PUT /api/questions/:id/note
-// access Private
-
+// @desc    Update note for a question
+// @route   POST /api/v1/questions/:id/note
+// @access  Private (owner only)
 exports.updateQuestionNote = async (req, res) => {
-    try{
-        const {note} = req.body;
-        const question = await Question.findById(req.params.id);
+    const question = await findOwnedQuestion(req.params.id, req.user.id);
 
-        if(!question){
-            return res.status(404).json({ success : false , message: "Question not found" });
-        }
+    question.note = req.body.note;
+    await question.save();
 
-        question.note = note || "";
-        await question.save();
-
-        res.status(200).json({ message: "Question note updated successfully", question });
-    }
-    catch(error){
-        console.error("Error updating question note:", error);
-        res.status(500).json({ message: "Server error" });
-    }
+    res.status(200).json({ message: "Question note updated successfully", question });
 };
